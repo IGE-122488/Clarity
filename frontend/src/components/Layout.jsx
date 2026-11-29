@@ -1,7 +1,9 @@
 import { NavLink, Outlet } from 'react-router'
 import { Logo } from './Logo'
+import { SessaoInativa } from './SessaoInativa'
 import { Sino } from './Sino'
 import { TemaBotao } from './TemaBotao'
+import { esquecerAtividade } from '../lib/inatividade'
 import { appEnv, supabase } from '../lib/supabase'
 import { useSession } from '../lib/useSession'
 
@@ -32,7 +34,14 @@ export function Layout() {
           <TemaBotao />
           {session && <Sino key={session.user.id} session={session} />}
           {session ? (
-            <button type="button" className="link-button" onClick={() => supabase.auth.signOut()}>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                esquecerAtividade()
+                supabase.auth.signOut().catch(() => {})
+              }}
+            >
               Terminar sessão
             </button>
           ) : (
@@ -43,6 +52,7 @@ export function Layout() {
       <main className="content">
         <Outlet />
       </main>
+      {session && <SessaoInativa key={session.user.id} session={session} />}
     </div>
   )
 }

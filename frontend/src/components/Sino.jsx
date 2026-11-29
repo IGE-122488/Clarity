@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api } from '../lib/api'
+import { api, limparCache } from '../lib/api'
 import { guardar, ler } from '../lib/armazenamento'
 import {
   MINUTOS_ANTES,
@@ -69,8 +69,12 @@ export function Sino({ session }) {
     const { de, ate } = intervaloDosAvisos(new Date())
     try {
       try {
-        const alteradas = await api('/api/consultas/concluir-passadas', { method: 'POST' })
-        if (alteradas.length > 0) avisar(CONSULTAS_ALTERADAS) // a agenda aberta atualiza-se
+        // Quase sempre não muda nada: só se mudou é que as páginas abertas precisam de voltar a pedir dados.
+        const alteradas = await api('/api/consultas/concluir-passadas', { method: 'POST', semInvalidar: true })
+        if (alteradas.length > 0) {
+          limparCache()
+          avisar(CONSULTAS_ALTERADAS) // a agenda aberta atualiza-se
+        }
       } catch {
         // Sem a migração do passo 9, as consultas continuam "agendada" e o sino avisa como antes.
       }
