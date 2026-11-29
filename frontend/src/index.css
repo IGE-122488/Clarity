@@ -1817,6 +1817,42 @@ a.botao.botao-contorno {
   margin: 0;
 }
 
+/* Aviso de sessão a terminar por inatividade (passo 15, requisito 034) */
+.inatividade-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 26 27 / 0.45);
+}
+
+.inatividade-caixa {
+  width: min(100%, 26rem);
+  padding: 1.5rem;
+  background: var(--superficie);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--sombra-menu);
+}
+
+.inatividade-caixa h2 {
+  margin: 0 0 0.5rem;
+}
+
+.inatividade-caixa p {
+  margin: 0 0 1.25rem;
+}
+
+/* Largura fixa para a contagem não empurrar a frase a cada segundo (os algarismos desta letra não têm todos a mesma largura) */
+.contagem {
+  display: inline-block;
+  min-width: 2.6em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 /* Modo escuro (passo 13): as mesmas regras, outras cores. Escolhido no botão da lua; sem escolha, segue o sistema. */
 :root[data-tema='escuro'] {
   color-scheme: dark;

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ConsultaPainel } from '../components/ConsultaPainel'
-import { api } from '../lib/api'
+import { api, emCache } from '../lib/api'
 import {
   DIAS_SEMANA,
   formatarDia,
@@ -123,13 +123,23 @@ function dispor(consultasDoDia) {
   return resultado
 }
 
+const PACIENTES = '/api/pacientes?arquivados=true' // inclui os arquivados só para o nome em consultas antigas
+
+function consultasDaSemana(segunda) {
+  const de = segunda.toISOString()
+  const ate = somarDias(segunda, 7).toISOString()
+  return `/api/consultas?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`
+}
+
 export function Agenda() {
   const session = useSession()
   const [segunda, setSegunda] = useState(() => inicioDaSemana(new Date()))
   const [indiceDia, setIndiceDia] = useState(() => diaInicial(inicioDaSemana(new Date()))) // vista de um dia no telemóvel
   const [agora, setAgora] = useState(() => new Date())
-  const [consultas, setConsultas] = useState(null)
-  const [pacientes, setPacientes] = useState([])
+  // Ao voltar a esta página (ou a uma semana já vista), mostra logo o que já tinha e atualiza por trás.
+  const [consultas, setConsultas] = useState(() => emCache(consultasDaSemana(inicioDaSemana(new Date()))) ?? null)
+  const [pacientes, setPacientes] = useState(() => emCache(PACIENTES) ?? [])
+  const semanaMostrada = useRef(inicioDaSemana(new Date()).getTime()) // de que semana são as consultas em ecrã
   const [erro, setErro] = useState(null)
   const [recarregar, setRecarregar] = useState(0)
   const [painel, setPainel] = useState(null) // { consultaId } ou { inicioSugerido }
@@ -167,15 +177,27 @@ export function Agenda() {
   }, [])
 
   useEffect(() => {
-    if (!session) return
-    const de = segunda.toISOString()
-    const ate = somarDias(segunda, 7).toISOString()
-    api(`/api/consultas?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`)
+    if (!session) return undefined
+    let ativo = true // ignora respostas de uma semana que já se deixou
+    // Noutra semana: mostra a guardada (ou nada). Na mesma (depois de guardar): mantém a atual até chegar a nova.
+    if (semanaMostrada.current !== segunda.getTime()) {
+      semanaMostrada.current = segunda.getTime()
+      setConsultas(emCache(consultasDaSemana(segunda)) ?? null)
+    }
+    api(consultasDaSemana(segunda))
       .then((lista) => {
+        if (!ativo) return
         setConsultas(lista)
         setErro(null)
+        // Pede já a semana anterior e a seguinte, para as setas ‹ › mostrarem logo as consultas.
+        for (const vizinha of [somarDias(segunda, -7), somarDias(segunda, 7)]) {
+          if (!emCache(consultasDaSemana(vizinha))) api(consultasDaSemana(vizinha)).catch(() => {})
+        }
       })
-      .catch((e) => setErro(e.message))
+      .catch((e) => ativo && setErro(e.message))
+    return () => {
+      ativo = false
+    }
   }, [session, segunda, recarregar])
 
   // O sino passou consultas a "realizada" ou o psicólogo confirmou-as: volta a carregar a semana.
@@ -187,8 +209,7 @@ export function Agenda() {
 
   useEffect(() => {
     if (!session) return
-    // Inclui os arquivados só para mostrar o nome em consultas antigas.
-    api('/api/pacientes?arquivados=true')
+    api(PACIENTES)
       .then(setPacientes)
       .catch((e) => setErro(e.message))
   }, [session])

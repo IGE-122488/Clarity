@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { LogoMark } from '../components/Logo'
-import { api } from '../lib/api'
+import { api, emCache } from '../lib/api'
 import { calcularAvisos, linkDaConsulta } from '../lib/avisos'
 import { formatarDia, formatarHora, mesmoDia, somarDias } from '../lib/datas'
 import { BRIEFING_AUTOMATICO, CONSULTAS_ALTERADAS } from '../lib/eventos'
@@ -127,23 +127,33 @@ function ProximaConsulta({ consulta, nome, agora }) {
   )
 }
 
+const PACIENTES = '/api/pacientes?arquivados=true'
+
+// Últimos 30 dias (consultas por confirmar) até daqui a 8 (a próxima, mesmo que não seja hoje).
+// Começa à meia-noite para o endereço ser o mesmo durante o dia e a resposta guardada servir.
+function consultasDoEcra() {
+  const hoje = meiaNoite(new Date())
+  const de = somarDias(hoje, -30).toISOString()
+  const ate = somarDias(hoje, 8).toISOString()
+  return `/api/consultas?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`
+}
+
+function nomesDe(pacientes) {
+  return Object.fromEntries((pacientes ?? []).map((p) => [p.id, p.nome]))
+}
+
 function Hoje() {
-  const [consultas, setConsultas] = useState(null)
-  const [nomes, setNomes] = useState({})
+  // Ao voltar a esta página, mostra logo o que já tinha e atualiza por trás.
+  const [consultas, setConsultas] = useState(() => emCache(consultasDoEcra()) ?? null)
+  const [nomes, setNomes] = useState(() => nomesDe(emCache(PACIENTES)))
   const [erro, setErro] = useState(null)
   const [agora, setAgora] = useState(() => new Date())
 
   const carregar = useCallback(async () => {
-    const hoje = meiaNoite(new Date())
-    const de = somarDias(hoje, -30) // para as consultas por confirmar
-    const ate = somarDias(hoje, 8) // para encontrar a próxima, mesmo que não seja hoje
     try {
-      const [lista, pacientes] = await Promise.all([
-        api(`/api/consultas?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`),
-        api('/api/pacientes?arquivados=true'),
-      ])
+      const [lista, pacientes] = await Promise.all([api(consultasDoEcra()), api(PACIENTES)])
       setConsultas(lista)
-      setNomes(Object.fromEntries(pacientes.map((p) => [p.id, p.nome])))
+      setNomes(nomesDe(pacientes))
       setErro(null)
     } catch (e) {
       setErro(e.message)
