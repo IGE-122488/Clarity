@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { esquecerAtividade, limites, marcarAtividade, ultimaAtividade } from '../lib/inatividade'
+import { marcarSaida } from '../lib/saida'
 import { supabase } from '../lib/supabase'
 
 // Requisito 034: termina a sessão ao fim de 30 min sem atividade, com aviso 2 min antes.
@@ -16,28 +16,21 @@ function mmss(ms) {
 }
 
 export function SessaoInativa({ session }) {
-  const navigate = useNavigate()
   const [{ limite, aviso }] = useState(limites)
   const inicioDaSessao = session.user.last_sign_in_at
   const [restante, setRestante] = useState(null) // ms até terminar, só enquanto o aviso está visível
   const continuar = useRef(null)
   const aSair = useRef(false)
 
+  // O Layout vê a sessão desaparecer e leva para Entrar; depois de entrar, volta a esta página.
+  // Mesmo que o pedido ao Supabase falhe (sem rede), a sessão local é apagada.
   const sair = useCallback(() => {
     if (aSair.current) return
     aSair.current = true
     esquecerAtividade()
-    // Mesmo que o pedido ao Supabase falhe (sem rede), a sessão local é apagada e segue para Entrar.
-    supabase.auth
-      .signOut({ scope: 'local' })
-      .finally(() =>
-        navigate('/entrar', {
-          replace: true,
-          state: { aviso: 'A sessão terminou por falta de atividade. Entre novamente.' },
-        }),
-      )
-      .catch(() => {})
-  }, [navigate])
+    marcarSaida('A sessão terminou por falta de atividade. Entre novamente.', { voltarAqui: true })
+    supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+  }, [])
 
   const verificar = useCallback(() => {
     const ultima = ultimaAtividade(inicioDaSessao)

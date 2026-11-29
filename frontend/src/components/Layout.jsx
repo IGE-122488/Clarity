@@ -1,14 +1,30 @@
-import { NavLink, Outlet } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Logo } from './Logo'
 import { SessaoInativa } from './SessaoInativa'
 import { Sino } from './Sino'
 import { TemaBotao } from './TemaBotao'
 import { esquecerAtividade } from '../lib/inatividade'
+import { lerSaida, marcarSaida } from '../lib/saida'
 import { appEnv, supabase } from '../lib/supabase'
 import { useSession } from '../lib/useSession'
 
 export function Layout() {
   const session = useSession()
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const sessaoAnterior = useRef(session)
+
+  // Sempre que a sessão termina (botão, inatividade, nova palavra-passe ou noutro separador),
+  // vai para Entrar, com o motivo e, se fizer sentido, a página para onde voltar depois de entrar.
+  useEffect(() => {
+    const tinhaSessao = Boolean(sessaoAnterior.current)
+    sessaoAnterior.current = session
+    if (!tinhaSessao || session !== null) return
+    const { texto, voltarAqui } = lerSaida()
+    const state = { aviso: texto, ...(voltarAqui ? { voltar: pathname + search } : {}) }
+    navigate('/entrar', { replace: true, state })
+  }, [session, navigate, pathname, search])
 
   return (
     <div className="app">
@@ -39,6 +55,7 @@ export function Layout() {
               className="link-button"
               onClick={() => {
                 esquecerAtividade()
+                marcarSaida('Sessão terminada.')
                 supabase.auth.signOut().catch(() => {})
               }}
             >

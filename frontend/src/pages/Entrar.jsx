@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LogoMark } from '../components/Logo'
+import { caminhoSeguro } from '../lib/saida'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/useSession'
 
@@ -78,7 +79,9 @@ export function Entrar() {
   const navigate = useNavigate()
   const session = useSession()
   const [parametros] = useSearchParams()
-  const aviso = useLocation().state?.aviso // ex.: depois de mudar a palavra-passe
+  const { state } = useLocation()
+  const aviso = state?.aviso // ex.: depois de terminar a sessão ou mudar a palavra-passe
+  const destino = caminhoSeguro(state?.voltar) // a página que pediu antes de entrar (por omissão, o ecrã Hoje)
   const [modo, setModo] = useState(() => (parametros.get('recuperar') ? 'recuperar' : 'entrar'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -93,7 +96,7 @@ export function Entrar() {
   }, [])
 
   // Quem já tem sessão não precisa desta página.
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to={destino} replace />
 
   async function submeter(e) {
     e.preventDefault()
@@ -105,7 +108,7 @@ export function Entrar() {
       setErro('Email ou palavra-passe incorretos.')
       return
     }
-    navigate('/', { replace: true }) // o ecrã Hoje; "Voltar" no browser não regressa ao formulário
+    navigate(destino, { replace: true }) // "Voltar" no browser não regressa ao formulário
   }
 
   return (

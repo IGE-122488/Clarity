@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { LogoMark } from '../components/Logo'
+import { marcarSaida } from '../lib/saida'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/useSession'
 
@@ -37,7 +38,6 @@ function LigacaoInvalida() {
 }
 
 function Formulario({ onGuardada }) {
-  const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [repetir, setRepetir] = useState('')
   const [estado, setEstado] = useState(null) // null | 'a guardar' | mensagem de erro
@@ -56,12 +56,10 @@ function Formulario({ onGuardada }) {
     }
     onGuardada() // a partir daqui a sessão desaparece; a página não deve mostrar "ligação inválida"
     // "global" termina também as sessões noutros dispositivos; se falhar (sem rede), termina pelo menos esta.
+    // O Layout vê a sessão desaparecer e leva para Entrar com este aviso.
+    marcarSaida('Palavra-passe alterada. Entre com a nova palavra-passe.')
     const { error: erroSair } = await supabase.auth.signOut({ scope: 'global' })
     if (erroSair) await supabase.auth.signOut({ scope: 'local' })
-    navigate('/entrar', {
-      replace: true,
-      state: { aviso: 'Palavra-passe alterada. Entre com a nova palavra-passe.' },
-    })
   }
 
   const erro = estado && estado !== 'a guardar'
